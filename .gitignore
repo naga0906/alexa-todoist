@@ -1,0 +1,8 @@
+# デプロイ時に自動生成されるもの (リポジトリには入れない)
+build/
+function.zip
+node_modules/
+
+# 認証情報・トークンを含みうるファイル
+.env
+*.local.ps1
