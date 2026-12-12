@@ -30,6 +30,7 @@ flowchart LR
 ```
 alexa-todoist/
 ├─ update-lambda.ps1              # AWSリソースの作成とデプロイ (PowerShell + AWS CLI)
+├─ config.sample.json              # パラメータファイルのテンプレート (コピーして config.json を作る)
 ├─ interaction-model.json  # Alexa開発者コンソールのJSONエディタに貼る対話モデル
 └─ lambda/
    ├─ index.js             # スキルのコード

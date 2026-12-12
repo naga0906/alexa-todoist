@@ -134,7 +134,7 @@ const ErrorHandler = {
     }
 };
 
-exports.handler = Alexa.SkillBuilders.custom()
+const skill = Alexa.SkillBuilders.custom()
     .addRequestHandlers(
         LaunchRequestHandler,
         TodoistIntentHandler,
@@ -143,4 +143,8 @@ exports.handler = Alexa.SkillBuilders.custom()
         FallbackIntentHandler,
         SessionEndedRequestHandler)
     .addErrorHandlers(ErrorHandler)
-    .lambda();
+    .create();
+
+// Node.js 24以降のLambdaランタイムはコールバック形式のハンドラをサポートしないため、
+// asyncハンドラで包んでスキルを呼び出す
+exports.handler = async (event, context) => skill.invoke(event, context);
