@@ -20,7 +20,7 @@ flowchart LR
     L -->|"POST<br/>/api/v1/tasks"| T["Todoist<br/>指定<br/>プロジェクト"]
     L -.->|"「追加しました」"| E
 
-    PC["PC<br/>(PowerShell)<br/>deploy.ps1"] -->|"IAMロール /<br/>Lambdaの<br/>作成・更新"| L
+    PC["PC<br/>(PowerShell)<br/>update-lambda.ps1"] -->|"IAMロール /<br/>Lambdaの<br/>作成・更新"| L
     PC -->|"ARNを表示"| DC["Alexa開発者<br/>コンソール<br/>エンドポイント<br/>にARNを設定"]
     DC -.->|"スキルと<br/>Lambdaを<br/>ひも付け"| A
 ```
@@ -29,7 +29,7 @@ flowchart LR
 
 ```
 alexa-todoist/
-├─ deploy.ps1              # AWSリソースの作成とデプロイ (PowerShell + AWS CLI)
+├─ update-lambda.ps1              # AWSリソースの作成とデプロイ (PowerShell + AWS CLI)
 ├─ interaction-model.json  # Alexa開発者コンソールのJSONエディタに貼る対話モデル
 └─ lambda/
    ├─ index.js             # スキルのコード
@@ -69,17 +69,11 @@ cd alexa-todoist
 
 Todoistの「設定 > 連携機能 > 開発者」でAPIトークンを確認し、追加先プロジェクトのIDをWeb版のURL末尾から確認しておきます。
 
-まず、パラメータをJSONで変数に入れます。リストが複数ある場合は `skill_param` の要素を増やしてください。
+まず、パラメータファイルをコピーして編集します。`config.json` は `.gitignore` 済みなので、トークンを書いてもcommitされません。リストが複数ある場合は `skill_param` の要素を増やしてください。
 
 ```powershell
-$params = @'
-{
-  "todoist_api_token": "<トークン>",
-  "skill_param": [
-    { "skill_id": "amzn1.ask.skill.<スキルID>", "project_id": "<プロジェクトID>" }
-  ]
-}
-'@
+Copy-Item config.sample.json config.json
+# config.json を編集して、トークン・スキルID・プロジェクトIDを入れる
 ```
 
 次にAWSへログインし、デプロイします。
@@ -88,14 +82,14 @@ $params = @'
 aws configure   # ログイン: アクセスキーID / シークレット / リージョン us-west-2 / 出力 json
 aws sts get-caller-identity   # ログインできているアカウントの確認
 
-.\deploy.ps1 -ConfigJson $params
+.\update-lambda.ps1
 ```
 
 `aws sts get-caller-identity` は、設定したアクセスキーが有効か、どのAWSアカウントとしてログインできているかを確認するコマンドです。アカウントIDやユーザー名が表示されれば、デプロイ先を間違えていないことの確認になります。
 
 Lambda関数名は既定で `alexa-todoist`、IAMロール名は `alexa-todoist-role` になります。変えたい場合は `-FunctionName '<名前>'` を付けてください（IAMロール名も `<名前>-role` になります）。あとから名前を変えると別の関数が新規作成され、ARNも変わるため、開発者コンソールのエンドポイント設定も貼り直しが必要です。
 
-※ スクリプトが「デジタル署名されていません」という実行ポリシーエラーで止まる場合は、`Unblock-File .\deploy.ps1` を実行するか、`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` で現在のセッションだけ許可してから再実行してください。
+※ スクリプトが「デジタル署名されていません」という実行ポリシーエラーで止まる場合は、`Unblock-File .\update-lambda.ps1` を実行するか、`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` で現在のセッションだけ許可してから再実行してください。
 
 ### 6. エンドポイントを設定してテストする
 
