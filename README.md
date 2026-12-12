@@ -69,27 +69,35 @@ cd $env:USERPROFILE\Downloads\alexa-todoist; git pull
 
 ### 5. Lambdaをデプロイする
 
+#### 5.1 config.jsonを編集
+
 Todoistの「設定 > 連携機能 > 開発者」でAPIトークンを確認し、追加先プロジェクトのIDをWeb版のURL末尾から確認しておきます。
 
-まず、パラメータファイルをコピーして、トークン・スキルID・プロジェクトIDを入れます。
+パラメータファイルをコピーして、トークン・スキルID・プロジェクトIDを入れます。
 
 ```powershell
 Copy-Item config.sample.json config.json
 # config.json を編集する
-```リストが複数ある場合は `skill_param` の要素を増やしてください。`skill_name` はメモ用で、どのスキルか分かる名前を書いておくと紐づけを忘れません（スクリプトは読みません）。`config.json` は `.gitignore` に入っているので、編集した内容がcommitされることはありません。
+```
+
+リストが複数ある場合は `skill_param` の要素を増やしてください。`skill_name` はメモ用で、どのスキルか分かる名前を書いておくと紐づけを忘れません（スクリプトは読みません）。`config.json` は `.gitignore` に入っているので、編集した内容がcommitされることはありません。
 
 ※ デプロイのたびにLambdaの設定をまるごと上書きします。パラメータに入っていないスキルの振り分け設定は消えてしまうため、使っているスキルは毎回すべて `skill_param` に入れてください。
 
-次にAWSへログインし、デプロイします。
+#### 5.2 AWSログイン
 
 ```powershell
 aws configure   # ログイン: アクセスキーID / シークレット / リージョン us-west-2 / 出力 json
 aws sts get-caller-identity   # ログインできているアカウントの確認
-
-.\update-lambda.ps1
 ```
 
 `aws sts get-caller-identity` は、設定したアクセスキーが有効か、どのAWSアカウントとしてログインできているかを確認するコマンドです。アカウントIDやユーザー名が表示されれば、デプロイ先を間違えていないことの確認になります。
+
+#### 5.3 Lambdaデプロイ
+
+```powershell
+.\update-lambda.ps1
+```
 
 Lambda関数名は既定で `alexa-todoist`、IAMロール名は `alexa-todoist-role` になります。変えたい場合は `-FunctionName '<名前>'` を付けてください（IAMロール名も `<名前>-role` になります）。あとから名前を変えると別の関数が新規作成され、ARNも変わるため、開発者コンソールのエンドポイント設定も貼り直しが必要です。
 
