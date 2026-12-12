@@ -13,7 +13,7 @@ Alexaに声をかけると、Todoistの決まったプロジェクトにタス�
 ## 全体像
 
 ```mermaid
-flowchart TB
+flowchart LR
     U["利用者<br/>「田中で<br/>醤油を追加して」"] --> E["Echo"]
     E --> A["Alexaサービス<br/>スキル「田中」<br/>TodoistIntent<br/>AMAZON.Food"]
     A -->|"タスク名"| L["AWS Lambda<br/>us-west-2<br/>index.js<br/>環境変数:<br/>トークン等"]
