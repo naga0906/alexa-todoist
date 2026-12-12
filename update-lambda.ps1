@@ -3,9 +3,8 @@
 # 事前準備:
 #   - AWS CLI v2 と Node.js / npm は、なければこのスクリプトが winget でインストールします
 #     (インストール後に `aws configure` だけはご自身で実行してください)
-#   - パラメータは config.sample.json を config.json にコピーして編集してください
+#   - パラメータは config.json を編集してください
 #     (config.json は .gitignore 済み。トークンを書いてもcommitされません)
-#       Copy-Item config.sample.json config.json
 #       .\update-lambda.ps1
 #   - トークンは環境変数 TODOIST_API_TOKEN でも渡せます (このファイルには書かない)
 #       $env:TODOIST_API_TOKEN = '<TodoistのAPIトークン>'
