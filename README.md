@@ -100,6 +100,8 @@ aws sts get-caller-identity   # ログインできているアカウントの確
 .\update-lambda.ps1
 ```
 
+ランタイムは検証済みの `nodejs26.x` に固定しています（2029年4月までサポート）。上げる場合は `-Runtime nodejs28.x` のように指定し、動作確認してください。
+
 Lambda関数名は既定で `alexa-todoist`、IAMロール名は `alexa-todoist-role` になります。変えたい場合は `-FunctionName '<名前>'` を付けてください（IAMロール名も `<名前>-role` になります）。あとから名前を変えると別の関数が新規作成され、ARNも変わるため、開発者コンソールのエンドポイント設定も貼り直しが必要です。
 
 ※ スクリプトが「デジタル署名されていません」という実行ポリシーエラーで止まる場合は、`Unblock-File .\update-lambda.ps1` を実行するか、`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` で現在のセッションだけ許可してから再実行してください。

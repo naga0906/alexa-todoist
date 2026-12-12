@@ -27,7 +27,7 @@ param(
 
     [string]$FunctionName = 'alexa-todoist',
     [string]$Region       = 'us-west-2',   # 日本語スキル向けの推奨リージョン (米国西部/オレゴン)
-    [string]$Runtime      = 'latest'   # latest = 利用可能な中で最も新しいNode.jsランタイムを自動選択
+    [string]$Runtime      = 'nodejs26.x'   # 検証済みバージョンに固定。上げる場合は -Runtime で指定
 )
 
 $ErrorActionPreference = 'Stop'
