@@ -33,7 +33,7 @@ param(
 
     [string]$FunctionName = 'alexa-todoist',
     [string]$Region       = 'us-west-2',   # 日本語スキル向けの推奨リージョン (米国西部/オレゴン)
-    [string]$Runtime      = 'nodejs24.x'
+    [string]$Runtime      = 'latest'   # latest = 利用可能な中で最も新しいNode.jsランタイムを自動選択
 )
 
 $ErrorActionPreference = 'Stop'
@@ -214,11 +214,36 @@ $ErrorActionPreference = 'Continue'
 $exists = aws lambda get-function --function-name $FunctionName --region $Region 2>$null
 if ($LASTEXITCODE -ne 0) { $exists = $null }
 $ErrorActionPreference = $prevEAP
+# ランタイム: latest の場合は新しい順に試し、利用可能な最初のものを使う。
+# 将来のバージョンも候補に入れておくことで、対応が始まった時点で自動的にそちらへ移る。
+$runtimeCandidates = if ($Runtime -eq 'latest') {
+    @('nodejs30.x', 'nodejs28.x', 'nodejs26.x', 'nodejs24.x', 'nodejs22.x')
+} else { @($Runtime) }
+$deployed = $false
+foreach ($candidate in $runtimeCandidates) {
+    $prevEAP = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    if ($exists) {
+        aws lambda update-function-configuration --function-name $FunctionName `
+            --region $Region --runtime $candidate --handler 'index.handler' `
+            --timeout 10 --memory-size 256 --environment $envVars *> $null
+    } else {
+        aws lambda create-function --function-name $FunctionName `
+            --region $Region --runtime $candidate --role $roleArn `
+            --handler 'index.handler' --zip-file "fileb://$zip" `
+            --timeout 10 --memory-size 256 --environment $envVars *> $null
+    }
+    $deployResult = $LASTEXITCODE
+    $ErrorActionPreference = $prevEAP
+    if ($deployResult -eq 0) {
+        Write-Host "ランタイム: $candidate"
+        $deployed = $true
+        break
+    }
+    Write-Host "$candidate は利用できないため、次の候補を試します"
+}
+if (-not $deployed) { throw 'Lambda関数の作成/設定更新に失敗しました。ランタイム以外の原因も考えられるため、AWSコンソールや認証情報を確認してください。' }
 if ($exists) {
-    Invoke-Aws -Label 'Lambda関数の設定更新' -Arguments @(
-        'lambda', 'update-function-configuration', '--function-name', $FunctionName,
-        '--region', $Region, '--runtime', $Runtime, '--handler', 'index.handler',
-        '--timeout', '10', '--memory-size', '256', '--environment', $envVars) | Out-Null
     Invoke-Aws -Label 'Lambda関数の設定反映待ち' -Arguments @(
         'lambda', 'wait', 'function-updated', '--function-name', $FunctionName,
         '--region', $Region) | Out-Null
@@ -227,11 +252,6 @@ if ($exists) {
         '--region', $Region, '--zip-file', "fileb://$zip") | Out-Null
     Write-Host 'Lambda関数を更新しました'
 } else {
-    Invoke-Aws -Label 'Lambda関数の作成' -Arguments @(
-        'lambda', 'create-function', '--function-name', $FunctionName,
-        '--region', $Region, '--runtime', $Runtime, '--role', $roleArn,
-        '--handler', 'index.handler', '--zip-file', "fileb://$zip",
-        '--timeout', '10', '--memory-size', '256', '--environment', $envVars) | Out-Null
     Write-Host 'Lambda関数を作成しました'
 }
 Invoke-Aws -Label 'Lambda関数の有効化待ち' -Arguments @(
