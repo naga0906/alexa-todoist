@@ -1,4 +1,4 @@
-# Alexa -> Todoist スキル用 Lambda の作成とデプロイ (PowerShell + AWS CLI)
+﻿# Alexa -> Todoist スキル用 Lambda の作成とデプロイ (PowerShell + AWS CLI)
 #
 # 事前準備:
 #   - AWS CLI v2 と Node.js / npm は、なければこのスクリプトが winget でインストールします
@@ -12,11 +12,13 @@
 # 2回目以降は、同じコマンドでコードと設定の更新 (再デプロイ) になります。
 
 param(
+    # スキルIDとプロジェクトIDは、同じ順番で複数指定できる (複数スキルで1つのLambdaを共有する場合)
+    # 例: -SkillId 'id1','id2' -TodoistProjectId 'project1','project2'
     [Parameter(Mandatory = $true)]
-    [string]$SkillId,                 # Alexa開発者コンソールで確認できるスキルID
+    [string[]]$SkillId,               # Alexa開発者コンソールで確認できるスキルID
 
     [Parameter(Mandatory = $true)]
-    [string]$TodoistProjectId,        # 追加先プロジェクトのID (URL末尾)
+    [string[]]$TodoistProjectId,      # 追加先プロジェクトのID (URL末尾)
 
     [string]$FunctionName = 'alexa-todoist',
     [string]$Region       = 'us-west-2',   # 日本語スキル向けの推奨リージョン (米国西部/オレゴン)
@@ -162,7 +164,22 @@ try {
 Write-Host "Package: $zip"
 
 # --- 4. Lambda関数 (なければ作成、あれば更新) ---
-$envVars = "Variables={TODOIST_API_TOKEN=$token,TODOIST_PROJECT_ID=$TodoistProjectId}"
+if ($SkillId.Count -ne $TodoistProjectId.Count) {
+    throw 'SkillId と TodoistProjectId は同じ個数で、同じ順番に指定してください'
+}
+$projectMap = @{}
+for ($i = 0; $i -lt $SkillId.Count; $i++) { $projectMap[$SkillId[$i]] = $TodoistProjectId[$i] }
+$envJson = @{
+    Variables = @{
+        TODOIST_API_TOKEN   = $token
+        TODOIST_PROJECT_ID  = $TodoistProjectId[0]
+        TODOIST_PROJECT_MAP = ($projectMap | ConvertTo-Json -Compress)
+    }
+} | ConvertTo-Json -Compress
+$envFile = Join-Path $root 'build\env.json'
+New-Item -ItemType Directory -Force -Path (Split-Path $envFile) | Out-Null
+[System.IO.File]::WriteAllText($envFile, $envJson, (New-Object System.Text.UTF8Encoding $false))
+$envVars = "file://$envFile"
 
 # 関数が無いときの失敗は「作る合図」なので、ここは終了コードで存在判定だけする (上記と同じ理由で一時的に 'Continue')
 $prevEAP = $ErrorActionPreference
@@ -174,7 +191,7 @@ if ($exists) {
     Invoke-Aws -Label 'Lambda関数の設定更新' -Arguments @(
         'lambda', 'update-function-configuration', '--function-name', $FunctionName,
         '--region', $Region, '--runtime', $Runtime, '--handler', 'index.handler',
-        '--environment', $envVars) | Out-Null
+        '--timeout', '10', '--memory-size', '256', '--environment', $envVars) | Out-Null
     Invoke-Aws -Label 'Lambda関数の設定反映待ち' -Arguments @(
         'lambda', 'wait', 'function-updated', '--function-name', $FunctionName,
         '--region', $Region) | Out-Null
@@ -187,7 +204,7 @@ if ($exists) {
         'lambda', 'create-function', '--function-name', $FunctionName,
         '--region', $Region, '--runtime', $Runtime, '--role', $roleArn,
         '--handler', 'index.handler', '--zip-file', "fileb://$zip",
-        '--environment', $envVars) | Out-Null
+        '--timeout', '10', '--memory-size', '256', '--environment', $envVars) | Out-Null
     Write-Host 'Lambda関数を作成しました'
 }
 Invoke-Aws -Label 'Lambda関数の有効化待ち' -Arguments @(
@@ -195,24 +212,27 @@ Invoke-Aws -Label 'Lambda関数の有効化待ち' -Arguments @(
     '--region', $Region) | Out-Null
 
 # --- 5. Alexaからの呼び出しを許可する (Alexa Skills Kitトリガー相当) ---
-# 既に同じ設定があると add-permission は失敗する (try/catch では拾えないため終了コードで見る)。
-# その場合は入れ直す。
-$prevEAP = $ErrorActionPreference
-$ErrorActionPreference = 'Continue'
-aws lambda add-permission --function-name $FunctionName --region $Region `
-    --statement-id 'AlexaSkillsKit' --action 'lambda:InvokeFunction' `
-    --principal 'alexa-appkit.amazon.com' --event-source-token $SkillId 2>$null
-$addPermissionResult = $LASTEXITCODE
-$ErrorActionPreference = $prevEAP
-if ($addPermissionResult -ne 0) {
-    Invoke-Aws -Label 'Alexaからの呼び出し許可の入れ直し (古い許可の削除)' -Arguments @(
-        'lambda', 'remove-permission', '--function-name', $FunctionName,
-        '--region', $Region, '--statement-id', 'AlexaSkillsKit') | Out-Null
-    Invoke-Aws -Label 'Alexaからの呼び出し許可' -Arguments @(
-        'lambda', 'add-permission', '--function-name', $FunctionName,
-        '--region', $Region, '--statement-id', 'AlexaSkillsKit',
-        '--action', 'lambda:InvokeFunction', '--principal', 'alexa-appkit.amazon.com',
-        '--event-source-token', $SkillId) | Out-Null
+# スキルごとに許可が要る。既に同じ設定があると add-permission は失敗するので、
+# その場合は削除して入れ直す (try/catch では拾えないため終了コードで見る)。
+for ($i = 0; $i -lt $SkillId.Count; $i++) {
+    $statementId = if ($i -eq 0) { 'AlexaSkillsKit' } else { "AlexaSkillsKit$($i + 1)" }
+    $prevEAP = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    aws lambda add-permission --function-name $FunctionName --region $Region `
+        --statement-id $statementId --action 'lambda:InvokeFunction' `
+        --principal 'alexa-appkit.amazon.com' --event-source-token $SkillId[$i] 2>$null
+    $addPermissionResult = $LASTEXITCODE
+    $ErrorActionPreference = $prevEAP
+    if ($addPermissionResult -ne 0) {
+        Invoke-Aws -Label 'Alexaからの呼び出し許可の入れ直し (古い許可の削除)' -Arguments @(
+            'lambda', 'remove-permission', '--function-name', $FunctionName,
+            '--region', $Region, '--statement-id', $statementId) | Out-Null
+        Invoke-Aws -Label 'Alexaからの呼び出し許可' -Arguments @(
+            'lambda', 'add-permission', '--function-name', $FunctionName,
+            '--region', $Region, '--statement-id', $statementId,
+            '--action', 'lambda:InvokeFunction', '--principal', 'alexa-appkit.amazon.com',
+            '--event-source-token', $SkillId[$i]) | Out-Null
+    }
 }
 
 $functionArn = Invoke-Aws -Label 'Lambda関数のARN取得' -Arguments @(
@@ -223,3 +243,6 @@ Write-Host ''
 Write-Host 'デプロイ完了。次のARNを、Alexa開発者コンソールの'
 Write-Host '「ビルド > エンドポイント」のデフォルトエンドポイントに貼ってください:'
 Write-Host $functionArn
+
+# トークンを含む一時ファイルを残さない
+Remove-Item $envFile -ErrorAction SilentlyContinue
