@@ -3,7 +3,17 @@
 # 事前準備:
 #   - AWS CLI v2 と Node.js / npm は、なければこのスクリプトが winget でインストールします
 #     (インストール後に `aws configure` だけはご自身で実行してください)
-#   - Todoist のトークンは環境変数 TODOIST_API_TOKEN に入れておく (このファイルには書かない)
+#   - パラメータはJSONで変数に入れて渡すのがおすすめです:
+#       $params = @'
+#       {
+#         "todoist_api_token": "<トークン>",
+#         "skill_param": [
+#           { "skill_id": "amzn1.ask.skill.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", "project_id": "<プロジェクトID>" }
+#         ]
+#       }
+#       '@
+#       .\deploy.ps1 -ConfigJson $params
+#   - トークンは環境変数 TODOIST_API_TOKEN でも渡せます (このファイルには書かない)
 #       $env:TODOIST_API_TOKEN = '<TodoistのAPIトークン>'
 #
 # 使い方:
@@ -12,12 +22,13 @@
 # 2回目以降は、同じコマンドでコードと設定の更新 (再デプロイ) になります。
 
 param(
+    # パラメータJSON (todoist_api_token と skill_param の配列)。-ConfigPath でファイルからも読める
+    [string]$ConfigJson,
+    [string]$ConfigPath,
+
     # スキルIDとプロジェクトIDは、同じ順番で複数指定できる (複数スキルで1つのLambdaを共有する場合)
     # 例: -SkillId 'id1','id2' -TodoistProjectId 'project1','project2'
-    [Parameter(Mandatory = $true)]
     [string[]]$SkillId,               # Alexa開発者コンソールで確認できるスキルID
-
-    [Parameter(Mandatory = $true)]
     [string[]]$TodoistProjectId,      # 追加先プロジェクトのID (URL末尾)
 
     [string]$FunctionName = 'alexa-todoist',
@@ -27,6 +38,21 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+
+# --- パラメータJSONの読み込み (-ConfigJson / -ConfigPath があればそちらを優先) ---
+$configToken = $null
+if ($ConfigPath) { $ConfigJson = Get-Content -Raw -Encoding UTF8 $ConfigPath }
+if ($ConfigJson) {
+    $config = $ConfigJson | ConvertFrom-Json
+    if ($config.todoist_api_token) { $configToken = $config.todoist_api_token }
+    if ($config.skill_param) {
+        $SkillId = @($config.skill_param | ForEach-Object { $_.skill_id })
+        $TodoistProjectId = @($config.skill_param | ForEach-Object { $_.project_id })
+    }
+}
+if (-not $SkillId -or -not $TodoistProjectId) {
+    throw 'スキルIDとプロジェクトIDが指定されていません。-ConfigJson / -ConfigPath か、-SkillId と -TodoistProjectId を指定してください。'
+}
 
 # aws CLI は外部コマンドなので、失敗しても PowerShell のエラーにはならない。
 # 終了コードを見て失敗を検知し、そこで止めるための呼び出し口 (失敗時は例外を投げる)。
@@ -85,8 +111,9 @@ if ($stsResult -ne 0) {
     throw 'AWS CLI の認証情報が設定されていません。`aws configure` を実行してから、再実行してください。'
 }
 
-# --- 1. トークンを環境変数から取得 (なければ聞く。履歴やファイルには残さない) ---
-$token = $env:TODOIST_API_TOKEN
+# --- 1. トークンを取得 (パラメータJSON > 環境変数 > 対話入力。ファイルには残さない) ---
+$token = $configToken
+if (-not $token) { $token = $env:TODOIST_API_TOKEN }
 if (-not $token) {
     $secure = Read-Host 'Todoist API token' -AsSecureString
     $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto(

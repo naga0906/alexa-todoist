@@ -6,3 +6,4 @@ node_modules/
 # 認証情報・トークンを含みうるファイル
 .env
 *.local.ps1
+config.json

@@ -69,12 +69,26 @@ Alexa開発者コンソールでスキルを作成します（ロケール: 日�
 
 Todoistの「設定 > 連携機能 > 開発者」でAPIトークンを確認し、追加先プロジェクトのIDをWeb版のURL末尾から確認しておきます。
 
+まず、パラメータをJSONで変数に入れます。リストが複数ある場合は `skill_param` の要素を増やしてください。
+
+```powershell
+$params = @'
+{
+  "todoist_api_token": "<トークン>",
+  "skill_param": [
+    { "skill_id": "amzn1.ask.skill.<スキルID>", "project_id": "<プロジェクトID>" }
+  ]
+}
+'@
+```
+
+次にAWSへログインし、デプロイします。
+
 ```powershell
 aws configure   # ログイン: アクセスキーID / シークレット / リージョン us-west-2 / 出力 json
 aws sts get-caller-identity   # ログインできているアカウントの確認
 
-$env:TODOIST_API_TOKEN = '<トークン>'
-.\deploy.ps1 -SkillId 'amzn1.ask.skill.<スキルID>' -TodoistProjectId '<プロジェクトID>'
+.\deploy.ps1 -ConfigJson $params
 ```
 
 `aws sts get-caller-identity` は、設定したアクセスキーが有効か、どのAWSアカウントとしてログインできているかを確認するコマンドです。アカウントIDやユーザー名が表示されれば、デプロイ先を間違えていないことの確認になります。
