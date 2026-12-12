@@ -52,16 +52,11 @@ winget install -e --id OpenJS.NodeJS.LTS
 
 ### 2. 必要なファイルをGitからクローンする
 
-すでにフォルダがある場合は、cloneの代わりにpullで最新に上書きします（`config.json` などの未追跡ファイルは残ります）。
+すでにフォルダがある場合、cloneはエラーになりますが、そのままpullで最新に上書きされます（`config.json` などの未追跡ファイルは残ります）。
 
 ```powershell
-if (Test-Path alexa-todoist) {
-    cd alexa-todoist
-    git pull
-} else {
-    git clone https://github.com/naga0906/alexa-todoist.git
-    cd alexa-todoist
-}
+git clone https://github.com/naga0906/alexa-todoist.git
+cd alexa-todoist; git pull
 ```
 
 ### 3. スキルを作成する
