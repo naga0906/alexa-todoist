@@ -33,7 +33,7 @@ param(
 
     [string]$FunctionName = 'alexa-todoist',
     [string]$Region       = 'us-west-2',   # 日本語スキル向けの推奨リージョン (米国西部/オレゴン)
-    [string]$Runtime      = 'nodejs20.x'
+    [string]$Runtime      = 'nodejs24.x'
 )
 
 $ErrorActionPreference = 'Stop'
