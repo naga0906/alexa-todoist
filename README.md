@@ -52,11 +52,14 @@ winget install -e --id OpenJS.NodeJS.LTS
 
 ### 2. 必要なファイルをGitからクローンする
 
-ダウンロードフォルダ直下に作ります。すでにフォルダがある場合、cloneはエラーになりますが、そのままpullで最新に上書きされます（`config.json` などの未追跡ファイルは残ります）。
+ダウンロードフォルダ直下に作ります。すでにフォルダがある場合、cloneはエラーになりますが、そのままpullで最新に上書きされます。
+
+最後の1行で、ローカルの `config.json` がpullで上書きされないようにします（トークンを書いたファイルを守るためです）。
 
 ```powershell
 git clone https://github.com/naga0906/alexa-todoist.git $env:USERPROFILE\Downloads\alexa-todoist
 cd $env:USERPROFILE\Downloads\alexa-todoist; git pull
+git update-index --skip-worktree config.json
 ```
 
 ### 3. スキルを作成する
@@ -71,11 +74,7 @@ cd $env:USERPROFILE\Downloads\alexa-todoist; git pull
 
 Todoistの「設定 > 連携機能 > 開発者」でAPIトークンを確認し、追加先プロジェクトのIDをWeb版のURL末尾から確認しておきます。
 
-まず、`config.json` を編集して、トークン・スキルID・プロジェクトIDを入れます。リストが複数ある場合は `skill_param` の要素を増やしてください。`skill_name` はメモ用で、どのスキルか分かる名前を書いておくと紐づけを忘れません（スクリプトは読みません）。`config.json` は `.gitignore` に入っています。ただしリポジトリに含まれているファイルのため、そのままではpullで上書きされることがあります。ローカルの編集を守るには、一度だけ次を実行してください。以後、pullしてもローカルの `config.json` は上書きされず、変更も表示されなくなります。
-
-```powershell
-git update-index --skip-worktree config.json
-```
+まず、`config.json` を編集して、トークン・スキルID・プロジェクトIDを入れます。リストが複数ある場合は `skill_param` の要素を増やしてください。`skill_name` はメモ用で、どのスキルか分かる名前を書いておくと紐づけを忘れません（スクリプトは読みません）。`config.json` は `.gitignore` に入っているので、編集した内容がcommitされることはありません。
 
 ※ デプロイのたびにLambdaの設定をまるごと上書きします。パラメータに入っていないスキルの振り分け設定は消えてしまうため、使っているスキルは毎回すべて `skill_param` に入れてください。
 
