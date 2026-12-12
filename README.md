@@ -40,34 +40,52 @@ alexa-todoist/
 
 ## セットアップ概要
 
-1. Alexa開発者コンソールでスキルを作成する（ロケール: 日本語、モデル: カスタム、ホスティング: Provision your own）
-2. 対話モデルに `interaction-model.json` の内容を貼り、モデルをビルドする
-3. Todoistの「設定 > 連携機能 > 開発者」でAPIトークンを確認し、追加先プロジェクトのIDをWeb版のURL末尾から確認する
-4. このリポジトリをローカルにクローンする（Gitがなければ先に `winget install -e --id Git.Git` でインストールし、PowerShellを開き直してください）
+### 1. 必要なソフトをインストールする
+
+Git、AWS CLI、Node.jsをインストールし、終わったらターミナル（PowerShell）を再起動してください。PATHを読み直すためです。
+
+```powershell
+winget install -e --id Git.Git
+winget install -e --id Amazon.AWSCLI
+winget install -e --id OpenJS.NodeJS.LTS
+```
+
+### 2. 必要なファイルをGitからクローンする
 
 ```powershell
 git clone https://github.com/naga0906/alexa-todoist.git
 cd alexa-todoist
 ```
 
-5. 対話ログインとデプロイを実行する
+### 3. スキルを作成する
+
+Alexa開発者コンソールでスキルを作成します（ロケール: 日本語、モデル: カスタム、ホスティング: Provision your own）。呼び出し名は、他のアプリに誤認されにくい固有名詞がおすすめです。植物の名前（パキラ、カクタスなど）は他のアプリに誤認されたため、作者は苗字（田中、佐藤、小池）を使っています。
+
+### 4. 対話モデルを貼ってビルドする
+
+対話モデルのJSONエディタに `interaction-model.json` の内容を貼り、モデルをビルドします。呼び出し名を変える場合は、JSON内の `invocationName` を書き換えてください。
+
+### 5. Lambdaをデプロイする
+
+Todoistの「設定 > 連携機能 > 開発者」でAPIトークンを確認し、追加先プロジェクトのIDをWeb版のURL末尾から確認しておきます。
 
 ```powershell
-winget install -e --id Amazon.AWSCLI
-winget install -e --id OpenJS.NodeJS.LTS
-aws configure   # アクセスキーID / シークレット / リージョン us-west-2 / 出力 json
-aws sts get-caller-identity
+aws configure   # ログイン: アクセスキーID / シークレット / リージョン us-west-2 / 出力 json
+aws sts get-caller-identity   # ログインできているアカウントの確認
 
-$env:TODOIST_API_TOKEN = '<TodoistのAPIトークン>'
+$env:TODOIST_API_TOKEN = '<トークン>'
 .\deploy.ps1 -SkillId 'amzn1.ask.skill.<スキルID>' -TodoistProjectId '<プロジェクトID>'
 ```
+
+`aws sts get-caller-identity` は、設定したアクセスキーが有効か、どのAWSアカウントとしてログインできているかを確認するコマンドです。アカウントIDやユーザー名が表示されれば、デプロイ先を間違えていないことの確認になります。
 
 Lambda関数名は既定で `alexa-todoist`、IAMロール名は `alexa-todoist-role` になります。変えたい場合は `-FunctionName '<名前>'` を付けてください（IAMロール名も `<名前>-role` になります）。あとから名前を変えると別の関数が新規作成され、ARNも変わるため、開発者コンソールのエンドポイント設定も貼り直しが必要です。
 
 ※ スクリプトが「デジタル署名されていません」という実行ポリシーエラーで止まる場合は、`Unblock-File .\deploy.ps1` を実行するか、`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` で現在のセッションだけ許可してから再実行してください。
 
-6. 実行後に表示されるLambda関数のARNを、開発者コンソールの「ビルド > エンドポイント」のデフォルトエンドポイントに貼る
-7. 「テスト」タブで動作確認し、同じAmazonアカウントのEcho実機で試す
+### 6. エンドポイントを設定してテストする
+
+実行後に表示されるLambda関数のARNを、開発者コンソールの「ビルド > エンドポイント」のデフォルトエンドポイントに貼ります。その後「テスト」タブで動作確認し、同じAmazonアカウントのEcho実機で試してください。
 
 ## 複数リストへの振り分け
 
