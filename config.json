@@ -2,6 +2,7 @@
   "todoist_api_token": "<トークン>",
   "skill_param": [
     {
+      "skill_name": "<スキル名>",
       "skill_id": "amzn1.ask.skill.<スキルID>",
       "project_id": "<プロジェクトID>"
     }

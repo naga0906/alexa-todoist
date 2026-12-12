@@ -71,7 +71,9 @@ cd $env:USERPROFILE\Downloads\alexa-todoist; git pull
 
 Todoistの「設定 > 連携機能 > 開発者」でAPIトークンを確認し、追加先プロジェクトのIDをWeb版のURL末尾から確認しておきます。
 
-まず、`config.json` を編集して、トークン・スキルID・プロジェクトIDを入れます。リストが複数ある場合は `skill_param` の要素を増やしてください。`config.json` は `.gitignore` に入っているので、編集した内容がcommitされることはありません。
+まず、`config.json` を編集して、トークン・スキルID・プロジェクトIDを入れます。リストが複数ある場合は `skill_param` の要素を増やしてください。`skill_name` はメモ用で、どのスキルか分かる名前を書いておくと紐づけを忘れません（スクリプトは読みません）。`config.json` は `.gitignore` に入っているので、編集した内容がcommitされることはありません。
+
+※ デプロイのたびにLambdaの設定をまるごと上書きします。パラメータに入っていないスキルの振り分け設定は消えてしまうため、使っているスキルは毎回すべて `skill_param` に入れてください。
 
 次にAWSへログインし、デプロイします。
 
